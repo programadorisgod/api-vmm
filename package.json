@@ -1,0 +1,37 @@
+{
+  "name": "api-cloud-provider",
+  "version": "1.0.0",
+  "description": "This api allows you to manage virtual box machines",
+  "license": "ISC",
+  "author": "camidev",
+  "type": "module",
+  "scripts": {
+    "dev": "cross-env NODE_ENV=development tsx watch --no-warnings --env-file=.env src/index.ts",
+    "build": "babel src --extensions \".ts,.js\" --out-dir dist",
+    "start": "NODE_ENV=production node --env-file=.env dist/index.js"
+  },
+  "dependencies": {
+    "cors": "2.8.5",
+    "express": "5.1.0",
+    "morgan": "1.10.1"
+  },
+  "devDependencies": {
+    "@babel/cli": "7.27.2",
+    "@babel/core": "7.27.1",
+    "@babel/plugin-proposal-class-properties": "7.18.6",
+    "@babel/plugin-proposal-decorators": "7.27.1",
+    "@babel/preset-env": "7.27.2",
+    "@babel/preset-typescript": "7.27.1",
+    "@typescript-eslint/eslint-plugin": "8.40.0",
+    "@typescript-eslint/parser": "8.40.0",
+    "babel-plugin-add-import-extension": "1.6.0",
+    "babel-plugin-add-module-exports": "1.0.4",
+    "babel-plugin-module-resolver": "5.0.2",
+    "cross-env": "10.1.0",
+    "tsx": "4.20.6",
+    "@types/cors": "2.8.19",
+    "@types/express": "5.0.3",
+    "@types/helmet": "4.0.0",
+    "@types/morgan": "1.9.10"
+  }
+}
