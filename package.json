@@ -6,7 +6,7 @@
   "author": "camidev",
   "type": "module",
   "scripts": {
-    "dev": "cross-env NODE_ENV=development tsx watch --no-warnings --env-file=.env src/index.ts",
+    "dev": "cross-env NODE_ENV=development tsx watch --no-warnings src/index.ts",
     "build": "babel src --extensions \".ts,.js\" --out-dir dist",
     "start": "NODE_ENV=production node --env-file=.env dist/index.js"
   },

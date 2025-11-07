@@ -84,7 +84,7 @@ Respuesta:
     {
       "name": "k8s-master",
       "storage": "0.19 GB",
-      "ostype": "debian (64-bit)",
+      "ostype": "Debian_64",
       "uuid": "8088aae8-698d-4b99-864e-c9373b40b476",
       "memory": "2096",
       "cpus": "2",
@@ -106,7 +106,7 @@ Respuesta:
 {
   "vm": {
     "name": "k8s-master",
-    "ostype": "debian (64-bit)",
+    "ostype": "Debian_64",
     "uuid": "8088aae8-698d-4b99-864e-c9373b40b476",
     "memory": "2096",
     "cpus": "2",
