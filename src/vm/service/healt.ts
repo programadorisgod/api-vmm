@@ -4,7 +4,7 @@ export class HealthService {
     return new Promise((resolve, reject) => {
       const cmd = spawn(
         `
-        VBoxManage list runningvms
+        virsh list
         `,
         { shell: true },
       );
@@ -22,12 +22,16 @@ export class HealthService {
       cmd.on("close", (code) => {
         console.log(`Process exited with code ${code}`);
         const cleanOutput = output.trim();
+
         if (code !== 0) {
           reject(`Process exited with code ${code}`);
           return;
         }
 
-        if (cleanOutput === "") {
+        const lines = cleanOutput.split("\n");
+        const vmLines = lines.slice(2);
+
+        if (vmLines.length === 0) {
           resolve("inactive");
           return;
         }
