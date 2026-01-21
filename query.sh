@@ -1,164 +1,176 @@
-     echo "-------------INFO VM-----------------"
-
- for vm in $(VBoxManage list vms | awk '{print $2}' | tr -d "{}" ); do
-     echo "------------------------------"
-     VBoxManage showvminfo $vm --machinereadable | grep -E '^(name|ostype|memory|cpus|UUID)|^VMState=""|^"SATA Controller-0-0"='
-     echo "------------------------------"
-
- done
-
-
-
-
-echo "-------------INFO VM-----------------"
-for vm in $(VBoxManage list vms | awk '{print $2}' | tr -d "{}" );
-do
-    echo "------------------------------"
-    info=$(VBoxManage showvminfo "$vm" --machinereadable | grep -E '^(name|ostype|memory|cpus|UUID)|^VMState=""|^"SATA Controller-0-0"=')
-    echo "$info"
-
-    disk_path=$(echo "$info" | grep '^"SATA Controller-0-0"=' | cut -d"=" -f2 | tr -d '"' )
-
-    disk_size=$(VBoxManage showhdinfo "$disk_path" | grep Capacity | cut -d":" -f2 | tr -d '"' | awk '{print $1}')
-    echo "$disk_size"
-    echo "------------------------------"
-done
-
-# GET ALL
-
-for vm in $(VBoxManage list vms | awk '{print $2}' | tr -d "{}" );
-do
-    info=$(VBoxManage showvminfo "$vm" --machinereadable )
-
-    echo "$info" |  grep -E '^(name|ostype|memory|cpus|UUID)|^VMState="'
-
-    disk_path=$(echo "$info" | grep '^"SATA Controller-0-0"=' | cut -d"=" -f2 | tr -d '"' )
-
-    disk_size=$(VBoxManage showhdinfo "$disk_path" | grep Capacity | cut -d":" -f2 | tr -d '"' | awk '{print $1}')
-
-    echo "storage=$disk_size"
-
-    vm_id=$(echo "$info" | grep '^UUID=' | cut -d'"' -f2 )
-    echo "id $vm_id"
-
-    vm_mac=$(VBoxManage showvminfo "$vm_id" --machinereadable | grep macaddress1 | cut -d'"' -f2 | fold -w2 | paste -sd: | tr '[:upper:]' '[:lower:]')
-
-    vm_ip=$(sudo arp-scan --interface=enp2s0 --localnet | grep "$vm_mac" | awk '{print $1}')
-
-    echo "ip=$vm_ip"
-done
-
-
-
-# GET
-
-    vm=$(VBoxManage showvminfo 8088aae8-698d-4b99-864e-c9373b40b476 --machinereadable )
-
-    echo "$vm" |  grep -E '^(name|ostype|memory|cpus|UUID)|^VMState="'
-
-    disk_path=$(echo "$vm" | grep '^"SATA Controller-0-0"=' | cut -d"=" -f2 | tr -d '"' )
-
-    disk_size=$(VBoxManage showhdinfo "$disk_path" | grep Capacity | cut -d":" -f2 | tr -d '"' | awk '{print $1}')
-    echo "storage=$disk_size"
-
-     vm_id=$(echo "$vm" | grep '^UUID=' | cut -d'"' -f2 )
-     echo "id $vm_id"
-
-     vm_mac=$(VBoxManage showvminfo "$vm_id" --machinereadable | grep macaddress1 | cut -d'"' -f2 | fold -w2 | paste -sd: | tr '[:upper:]' '[:lower:]')
-
-     vm_ip=$(sudo arp-scan --interface=enp2s0 --localnet | grep "$vm_mac" | awk '{print $1}')
-
-     echo "ip=$vm_ip"
-
-
-#change estatus
-
-# apagar forzadamente
-VBoxManage controlvm "k8s-master" poweroff
-
-#pausar
-VBoxManage controlvm k8s-master pause
-
-# eliminar
-VBoxManage unregistervm "$vm" --delete
-
-# apagar todo
-for vm in $(VBoxManage list runningvms | awk '{print $1}' | tr -d '""'); do
-VBoxManage controlvm "$vm" poweroff || true;
-done
-
-# eliminar todo
-for vm in $(VBoxManage list vms | awk '{print $1}' | tr -d '"'); do
-    VBoxManage unregistervm "$vm" --delete
-done
-
-
-# create vm
-OUT_ISO="/vm/iso/debian-13.1.0-amd64-netinst-custom.iso"
-
-VBoxManage createvm --name "tools" --ostype Debian_64 --basefolder /vm --register
-VBoxManage modifyvm "tools" --firmware bios --boot1 dvd --boot2 disk --boot3 none --boot4 none
-VBoxManage modifyvm "tools" --memory 6144 --cpus 3 --audio-driver none --graphicscontroller vmsvga --vram 16
-VBoxManage createhd --filename /vm/tools/tools.vdi --size 35000 --variant Standard
-VBoxManage storagectl "tools" --name "SATA Controller" --add sata --controller IntelAhci
-VBoxManage storageattach "tools" --storagectl "SATA Controller" --port 0 --device 0 --type hdd --medium /vm/tools/tools.vdi --nonrotational on --hotpluggable on
-VBoxManage modifyvm "k8s-master" --macaddress1 0800272762D6
-VBoxManage setextradata "tools" "VBoxInternal/Devices/ahci/0/Config/Port0/IsSSD" 1
-VBoxManage modifyvm "tools" --nic1 bridged --bridgeadapter1 enp5s0
-VBoxManage storagectl "tools" --name "IDE Controller" --add ide
-VBoxManage storageattach "tools" --storagectl "IDE Controller" --port 0 --device 0 --type dvddrive --medium "$OUT_ISO"
-
-
-  parent_folder=/vm
-  nic=enp2s0
-  OUT_ISO="/vm/iso/debian-13.1.0-amd64-netinst-custom.iso"
-  cpus=1
-  memory=2000
-  diskSize=20000
-
 #!/usr/bin/env bash
 
-parent_folder="/vm"
-nic="enp2s0"
+echo "-------------INFO VM KVM/LIBVIRT-----------------"
+
+# List all VMs basic info
+for vm in $(virsh list --all | awk 'NR>2 {print $2}'); do
+    echo "------------------------------"
+    virsh dominfo "$vm"
+    echo "------------------------------"
+done
+
+echo "-------------GET ALL VMs-----------------"
+# Get all VMs with detailed info including MAC and IP
+for vm in $(virsh list --all | awk 'NR>2 {print $2}'); do
+    echo "------------------------------"
+    echo "VM: $vm"
+
+    # Get domain info
+    info=$(virsh dominfo "$vm")
+    echo "$info"
+
+    # Get MAC address
+    mac=$(virsh domiflist "$vm" | grep network | awk '{print $5}')
+    echo "MAC: $mac"
+
+    # Get IP address using ARP table
+    ip=$(arp -n | grep "$mac" | awk '{print $1}')
+    echo "IP: $ip"
+
+    # Get storage info (approximate)
+    storage_info=$(virsh domblklist "$vm" --details | grep disk)
+    echo "Storage info: $storage_info"
+
+    echo "------------------------------"
+done
+
+echo "-------------GET SINGLE VM-----------------"
+# Get specific VM info (replace 'Server' with actual VM name)
+vm_name="Server"
+if virsh list --all | grep -q "$vm_name"; then
+    echo "Getting info for VM: $vm_name"
+
+    # Domain info
+    vm_info=$(virsh dominfo "$vm_name")
+    echo "$vm_info"
+
+    # MAC address
+    vm_mac=$(virsh domiflist "$vm_name" | grep network | awk '{print $5}')
+    echo "MAC: $vm_mac"
+
+    # IP address
+    vm_ip=$(arp -n | grep "$vm_mac" | awk '{print $1}')
+    echo "IP: $vm_ip"
+
+    # Storage details
+    virsh domblklist "$vm_name" --details
+else
+    echo "VM '$vm_name' not found"
+fi
+
+echo "-------------CHANGE STATUS EXAMPLES-----------------"
+
+# Start VM
+# virsh start "vm-name"
+
+# Shutdown VM (graceful)
+# virsh shutdown "vm-name"
+
+# Force stop (destroy)
+# virsh destroy "vm-name"
+
+# Suspend VM
+# virsh suspend "vm-name"
+
+# Resume VM
+# virsh resume "vm-name"
+
+# Delete VM completely (destroy + undefine with storage removal)
+# virsh destroy "vm-name"
+# virsh undefine "vm-name" --remove-all-storage
+
+echo "-------------BULK OPERATIONS-----------------"
+
+# Stop all running VMs
+echo "Stop all VMs:"
+# for vm in $(virsh list --state-running --name); do
+#     virsh shutdown "$vm" || true
+# done
+
+# Start all VMs that are shut off
+echo "Start all VMs:"
+# for vm in $(virsh list --state-shutoff --name); do
+#     virsh start "$vm" || true
+# done
+
+# Delete all VMs (DANGEROUS!)
+echo "Delete all VMs (commented for safety):"
+# for vm in $(virsh list --all --name); do
+#     virsh destroy "$vm" 2>/dev/null || true
+#     virsh undefine "$vm" --remove-all-storage 2>/dev/null || true
+# done
+
+echo "-------------CREATE VM EXAMPLE-----------------"
+
+# VM configuration variables
+parent_folder="/vm/storage"
 OUT_ISO="/vm/iso/debian-13.1.0-amd64-netinst-custom.iso"
 cpus=1
-memory=2000
-diskSize=20000
-name="tools"
+memory=2048  # in MB
+diskSize=20  # in GB
+name="test-vm"
 
-# Crear la VM
-VBoxManage createvm --name "$name" --ostype Debian_64 --basefolder "$parent_folder" --register
-# Configuración básica de arranque y hardware
-VBoxManage modifyvm "$name" \
-  --firmware bios \
-  --boot1 dvd --boot2 disk --boot3 none --boot4 none \
-  --memory "$memory" \
-  --cpus "$cpus" \
-  --audio-driver none \
-  --graphicscontroller vmsvga \
-  --vram 16
-# Crear disco virtual
-VBoxManage createhd --filename "$parent_folder/$name/$name.vdi" --size "$diskSize" --variant Standard 2>&1
-# Crear y asociar el controlador SATA
-VBoxManage storagectl "$name" --name "SATA Controller" --add sata --controller IntelAhci
-VBoxManage storageattach "$name" \
-  --storagectl "SATA Controller" \
-  --port 0 --device 0 \
-  --type hdd \
-  --medium "$parent_folder/$name/$name.vdi" \
-  --nonrotational on --hotpluggable on
-# Crear y asociar el controlador IDE para el ISO
-VBoxManage storagectl "$name" --name "IDE Controller" --add ide
-VBoxManage storageattach "$name" \
-  --storagectl "IDE Controller" \
-  --port 0 --device 0 \
-  --type dvddrive \
-  --medium "$OUT_ISO"
-# Configurar red en modo puente
-VBoxManage modifyvm "$name" \
-  --nic1 bridged \
-  --bridgeadapter1 "$nic" \
-  --nicpromisc1 allow-all
-vm_uuid=$(VBoxManage showvminfo "$name" --machinereadable | grep '^UUID=' | cut -d'"' -f2)
+echo "Create VM command (commented for safety):"
+echo "# virt-install \\"
+echo "#   --name \"$name\" \\"
+echo "#   --ram \"$memory\" \\"
+echo "#   --vcpus \"$cpus\" \\"
+echo "#   --cpu host \\"
+echo "#   --disk path=\"$parent_folder/$name.qcow2\",format=qcow2,size=\"$diskSize\" \\"
+echo "#   --cdrom \"$OUT_ISO\" \\"
+echo "#   --network network=default \\"
+echo "#   --graphics none \\"
+echo "#   --console pty,target_type=serial \\"
+echo "#   --os-variant \"debian11\" \\"
+echo "#   --boot cdrom,hd \\"
+echo "#   --noautoconsole \\"
+echo "#   --noreboot"
 
-echo "UUID:$vm_uuid"
+echo "-------------NETWORK INFO-----------------"
+
+# Show libvirt networks
+echo "Available networks:"
+virsh net-list --all
+
+# Show default network details
+echo "Default network info:"
+virsh net-info default
+
+echo "-------------STORAGE POOLS-----------------"
+
+# Show storage pools
+echo "Storage pools:"
+virsh pool-list --all
+
+# Show default pool info if exists
+if virsh pool-list | grep -q "default"; then
+    echo "Default pool info:"
+    virsh pool-info default
+fi
+
+echo "-------------SYSTEM INFO-----------------"
+
+# Show hypervisor info
+echo "Hypervisor info:"
+virsh version
+
+# Show host capabilities
+echo "Host capabilities (summary):"
+virsh capabilities | grep -E "<arch>|<machine>|<cpu>|<memory>"
+
+# Show node info
+echo "Node info:"
+virsh nodeinfo
+
+echo "-------------USEFUL COMMANDS REFERENCE-----------------"
+echo "# List all VMs: virsh list --all"
+echo "# List running VMs: virsh list"
+echo "# VM details: virsh dominfo <vm-name>"
+echo "# VM XML config: virsh dumpxml <vm-name>"
+echo "# VM console: virsh console <vm-name>"
+echo "# VM monitor: virsh qemu-monitor-command <vm-name> --hmp 'info status'"
+echo "# VM stats: virsh domstats <vm-name>"
+echo "# Network interfaces: virsh domiflist <vm-name>"
+echo "# Storage devices: virsh domblklist <vm-name>"
+echo "# Take snapshot: virsh snapshot-create-as <vm-name> <snapshot-name>"
+echo "# List snapshots: virsh snapshot-list <vm-name>"
