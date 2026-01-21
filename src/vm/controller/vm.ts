@@ -6,6 +6,7 @@ import { changeVMStatus } from "../types/vm-status";
 import { CreateVMService } from "../service/create";
 import { VM } from "../interface/vm";
 import { HealthService } from "../service/healt";
+import { SystemService } from "../service/get-system-info";
 
 export class VMController {
   private getVMService: GetVMService;
@@ -13,6 +14,7 @@ export class VMController {
   private changeVMStatusService: ChangeStatusVMService;
   private CreateVMService: CreateVMService;
   private healthService: HealthService;
+  private systemInfoService: SystemService;
 
   constructor() {
     this.getVMService = new GetVMService();
@@ -20,6 +22,7 @@ export class VMController {
     this.changeVMStatusService = new ChangeStatusVMService();
     this.CreateVMService = new CreateVMService();
     this.healthService = new HealthService();
+    this.systemInfoService = new SystemService();
   }
 
   createVM = async (req: Request, res: Response) => {
@@ -77,5 +80,10 @@ export class VMController {
     const healthStatus = await this.healthService.execute();
 
     return res.status(200).json({ status: healthStatus });
+  };
+
+  systemInfo = async (req: Request, res: Response) => {
+    const systemInfo = await this.systemInfoService.getSystemInfo();
+    return res.status(200).json({ system: systemInfo });
   };
 }

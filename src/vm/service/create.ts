@@ -1,53 +1,32 @@
+import { randomUUID } from "node:crypto";
 import { VM } from "../interface/vm";
 import { spawn } from "node:child_process";
 
 export class CreateVMService {
   execute(data: Omit<VM, "vmstate" | "ip" | "uuid">) {
     const { cpus, memory, name, ostype, storage } = data;
+    const storageInGB = Math.ceil(Number(storage) / 1024);
     return new Promise<VM>((resolve, reject) => {
       const command = spawn(
         `
-        parent_folder="/vm"
-        nic="enp2s0"
-        OUT_ISO="/vm/iso/debian-13.1.0-amd64-netinst-custom.iso"
-        # Crear la VM
-        VBoxManage createvm --name "${name}" --ostype ${ostype} --basefolder "$parent_folder" --register
-        # Configuración básica de arranque y hardware
-        VBoxManage modifyvm "${name}" \
-          --firmware bios \
-          --boot1 dvd --boot2 disk --boot3 none --boot4 none \
-          --memory "${memory}" \
-          --cpus "${cpus}" \
-          --audio-driver none \
-          --graphicscontroller vmsvga \
-          --vram 16
-        # Crear disco virtual
-        VBoxManage createhd --filename "$parent_folder/${name}/${name}.vdi" --size ${storage} --variant Standard 2>&1
-        # Crear y asociar el controlador SATA
-        VBoxManage storagectl "${name}" --name "SATA Controller" --add sata --controller IntelAhci
-        VBoxManage storageattach "${name}" \
-          --storagectl "SATA Controller" \
-          --port 0 --device 0 \
-          --type hdd \
-          --medium "$parent_folder/${name}/${name}.vdi" \
-          --nonrotational on --hotpluggable on
-        # Crear y asociar el controlador IDE para el ISO
-        VBoxManage storagectl "${name}" --name "IDE Controller" --add ide
-        VBoxManage storageattach "${name}" \
-          --storagectl "IDE Controller" \
-          --port 0 --device 0 \
-          --type dvddrive \
-          --medium "$OUT_ISO"
-        # Configurar red en modo puente
-        VBoxManage modifyvm "${name}" \
-          --nic1 bridged \
-          --bridgeadapter1 "$nic" \
-          --nicpromisc1 allow-all
-        vm_uuid=$(VBoxManage showvminfo "${name}" --machinereadable | grep '^UUID=' | cut -d'"' -f2)
+          OUT_ISO="/vm/iso/debian-13.1.0-amd64-netinst-custom.iso"
+          storage_path="/vm/storage"
 
-        echo "UUID:$vm_uuid"
-
-      `,
+          virt-install \
+          --name "${name}" \
+          --ram "${memory}" \
+          --vcpus "${cpus}" \
+          --cpu host \
+          --disk path="$storage_path/${name}.qcow2",format=qcow2,size="${storageInGB}" \
+          --cdrom "$OUT_ISO" \
+          --network network=default \
+          --graphics none \
+          --console pty,target_type=serial \
+          --os-variant "${ostype}" \
+          --boot cdrom,hd \
+          --noautoconsole \
+          --noreboot
+                `,
         { shell: true },
       );
       let output = "";
@@ -66,20 +45,14 @@ export class CreateVMService {
           return;
         }
 
-        const uuidMatch = output.match(/UUID:(.*)/);
-        if (!uuidMatch) {
-          reject("Failed to retrieve VM UUID");
-          return;
-        }
-
         const vm: VM = {
-          uuid: uuidMatch[1].trim(),
+          uuid: randomUUID(),
           name,
           ostype,
           memory,
           cpus,
           storage: (Number(storage) / 1000).toFixed(2) + " GB",
-          vmstate: "powered off",
+          vmstate: "shut off",
           ip: "",
         };
         resolve(vm);

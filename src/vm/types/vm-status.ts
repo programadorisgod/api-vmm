@@ -1,9 +1,9 @@
 export type changeVMStatus =
   | "start"
-  | "power off"
-  | "pause"
-  | "delete"
+  | "shutdown"
+  | "destroy"
+  | "suspend"
+  | "resume"
   | "stop all"
   | "delete all"
-  | "resume"
   | "start all";

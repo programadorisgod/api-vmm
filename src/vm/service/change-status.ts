@@ -2,42 +2,41 @@ import { changeVMStatus } from "../types/vm-status";
 import { spawn } from "node:child_process";
 
 export class ChangeStatusVMService {
-  execute(id: string, status: changeVMStatus): Promise<string> {
-    const commandMap = new Map<changeVMStatus, (id: string) => string>([
-      ["start", (id) => `VBoxManage startvm "${id}" --type headless`],
-      ["power off", (id) => `VBoxManage controlvm "${id}" poweroff`],
-      ["pause", (id) => `VBoxManage controlvm "${id}" pause`],
-      ["resume", (id) => `VBoxManage controlvm "${id}" resume`],
+  execute(name: string, status: changeVMStatus): Promise<string> {
+    const commandMap = new Map<changeVMStatus, (name: string) => string>([
+      ["start", (name) => `virsh start  "${name}"`],
+      ["shutdown", (name) => `virsh shutdown "${name}"`],
+      ["suspend", (name) => `virsh suspend "${name}"`],
+      ["resume", (name) => `virsh resume "${name}" `],
       [
-        "delete",
-        (id) => `
-
-        VBoxManage controlvm "${id}" poweroff || true;
-        VBoxManage unregistervm "${id}" --delete
-
+        "destroy",
+        (name) => `
+         virsh destroy "${name}"
+         virsh undefine "${name}"  --remove-all-storage
         `,
       ],
       [
         "stop all",
         () => `
-          for vm in $(VBoxManage list runningvms | awk '{print $1}' | tr -d '"'); do
-            VBoxManage controlvm "$vm" poweroff || true;
+           for vm in $(virsh list --all | awk 'NR>2 {print $2}'); do
+            virsh shutdown  "$vm" || true;
           done
         `,
       ],
       [
         "delete all",
         () => `
-          for vm in $(VBoxManage list vms | awk '{print $1}' | tr -d '"'); do
-            VBoxManage unregistervm "$vm" --delete;
+          for vm in $(virsh list --all | awk 'NR>2 {print $2}'); do
+            virsh destroy "$vm"
+            virsh undefine "$vm" --remove-all-storage
           done
         `,
       ],
       [
         "start all",
         () => `
-               for vm in $(VBoxManage list vms | awk '{print $1}' | tr -d '"'); do
-                 VBoxManage startvm "$vm" --type headless || true;
+               for vm in $(virsh list --all | awk 'NR>2 {print $2}'); do
+                  virsh start "$vm" || true;
                done
              `,
       ],
@@ -47,7 +46,7 @@ export class ChangeStatusVMService {
       if (!commandMap.has(status)) return reject("Invalid status");
 
       const commandFunc = commandMap.get(status)!;
-      const command = commandFunc(id);
+      const command = commandFunc(name);
 
       const cmd = spawn(command, { shell: true });
 
@@ -67,7 +66,6 @@ export class ChangeStatusVMService {
         if (code !== 0) {
           return reject(stderr || `Process exited with code ${code}`);
         }
-        // Puedes devolver stdout, stderr, o un mensaje personalizado
         resolve(stdout.trim() || "Success");
       });
     });

@@ -16,4 +16,6 @@ router.post(`${BASE_PATH}/vms`, vmController.createVM);
 
 router.get(`${BASE_PATH}/health`, vmController.health);
 
+router.get(`${BASE_PATH}/system/info`, vmController.systemInfo);
+
 export default router;
